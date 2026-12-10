@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Voice Command</string>
+    <string name="accessibility_description">Kailangan ito para ma-lock ng app ang screen kapag sinabi mo ang command na pang-OFF, at para kusa itong bumalik pagkatapos mag-restart ang cellphone. Walang binabasang laman ng screen ang app.</string>
+</resources>

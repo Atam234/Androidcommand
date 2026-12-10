@@ -1,0 +1,34 @@
+# Voice Command (lock / unlock gamit ang boses)
+
+Offline na app (walang internet na kailangan) na tuloy-tuloy na nakikinig:
+
+| Sasabihin (default) | Gagawin |
+|---|---|
+| **"phone off"** | I-lock at patayin ang screen |
+| **"phone on"**  | Buksan ang screen at ang lock screen |
+
+Pwedeng palitan ang mga salita sa loob ng app (English na salita lang).
+
+## Pagkuha ng APK
+GitHub → tab na **Actions** → "Build Voice Command APK" → pinakabagong run →
+i-download ang **VoiceCommand-apk** (zip), i-extract, at i-install ang `app-debug.apk`.
+
+## Setup sa cellphone (isang beses lang)
+1. Buksan ang app → payagan ang **Mikropono** at **Notification**.
+2. Pindutin ang hakbang 2 → **Accessibility** → *Voice Command* → **ON**.
+   Ito ang dahilan kung bakit kusang babalik ang app kahit i-restart ang cellphone.
+3. Pindutin ang hakbang 3 → **Allow** (huwag i-battery optimize).
+4. Sa Xiaomi / Oppo / Vivo / Realme / Huawei: i-on din ang **Autostart** ng app
+   at i-"lock" ang app sa Recents, kung hindi ay pinapatay ng phone ang app.
+
+## Mga limitasyon (galing sa Android, hindi maiiwasan ng kahit anong app)
+* Hindi kayang i-**power off** nang buo ang phone gamit ang app (kailangan ng root);
+  at kapag patay na ang phone, patay din ang mic kaya hindi na ito makakarinig ng "on".
+  Kaya ang "off" ay **lock + patay ang screen**.
+* Kung may PIN / pattern / fingerprint ang phone, ang "on" ay bubukas ng screen at
+  ipapakita ang PIN prompt. Hindi pinapayagan ng Android na laktawan ang PIN.
+  Kung swipe lang o walang lock, diretso itong bubukas.
+* Pagkatapos ng restart, kailangan munang i-unlock ang phone nang isang beses
+  (patakaran ng Android); pagkatapos noon, kusa nang nakikinig ang app.
+* Habang may tawag o ibang app na gumagamit ng mic, hindi ito nakakarinig;
+  babalik ito pagkatapos.
