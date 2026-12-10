@@ -1,4 +1,4 @@
-# Voice Command (lock / unlock gamit ang boses)
+# Basher (lock / unlock gamit ang boses)
 
 Offline na app (walang internet na kailangan) na tuloy-tuloy na nakikinig:
 
@@ -10,12 +10,12 @@ Offline na app (walang internet na kailangan) na tuloy-tuloy na nakikinig:
 Pwedeng palitan ang mga salita sa loob ng app (English na salita lang).
 
 ## Pagkuha ng APK
-GitHub → tab na **Actions** → "Build Voice Command APK" → pinakabagong run →
-i-download ang **VoiceCommand-apk** (zip), i-extract, at i-install ang `app-debug.apk`.
+GitHub → tab na **Actions** → "Build Basher APK" → pinakabagong run →
+i-download ang **Basher-apk** (zip), i-extract, at i-install ang `Basher.apk`.
 
 ## Setup sa cellphone (isang beses lang)
 1. Buksan ang app → payagan ang **Mikropono** at **Notification**.
-2. Pindutin ang hakbang 2 → **Accessibility** → *Voice Command* → **ON**.
+2. Pindutin ang hakbang 2 → **Accessibility** → *Basher* → **ON**.
    Ito ang dahilan kung bakit kusang babalik ang app kahit i-restart ang cellphone.
 3. Pindutin ang hakbang 3 → **Allow** (huwag i-battery optimize).
 4. Sa Xiaomi / Oppo / Vivo / Realme / Huawei: i-on din ang **Autostart** ng app

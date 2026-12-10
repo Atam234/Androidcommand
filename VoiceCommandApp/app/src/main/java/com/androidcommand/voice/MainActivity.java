@@ -80,7 +80,7 @@ public class MainActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(pad, pad, pad, pad);
 
-        root.addView(title("Voice Command"));
+        root.addView(title("Basher"));
         root.addView(text("Sabihin ang command na pang-OFF para i-lock at patayin ang screen, "
                 + "at ang command na pang-ON para buksan ulit. Tuloy-tuloy itong nakikinig, "
                 + "kahit naka-lock, at kusang babalik pagkatapos mag-restart ang cellphone."));
@@ -91,7 +91,7 @@ public class MainActivity extends Activity {
         root.addView(button("1. Payagan ang mikropono at notification", new View.OnClickListener() {
             @Override public void onClick(View v) { requestPermissionsIfNeeded(); }
         }));
-        root.addView(button("2. Buksan ang Accessibility → Voice Command → ON", new View.OnClickListener() {
+        root.addView(button("2. Buksan ang Accessibility → Basher → ON", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
             }

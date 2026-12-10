@@ -1,4 +1,4 @@
-name: Build Voice Command APK
+name: Build Basher APK
 
 on:
   push:
@@ -20,8 +20,10 @@ jobs:
           distribution: temurin
           java-version: '17'
       - name: Build APK
-        run: ./gradlew --no-daemon assembleDebug
+        run: |
+          ./gradlew --no-daemon assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/Basher.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: VoiceCommand-apk
-          path: VoiceCommandApp/app/build/outputs/apk/debug/app-debug.apk
+          name: Basher-apk
+          path: VoiceCommandApp/app/build/outputs/apk/debug/Basher.apk
