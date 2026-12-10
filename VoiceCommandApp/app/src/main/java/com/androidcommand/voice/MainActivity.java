@@ -100,6 +100,13 @@ public class MainActivity extends Activity {
             @Override public void onClick(View v) { requestBatteryExemption(); }
         }));
 
+        root.addView(button("4. I-activate ang Device Admin (hindi basta ma-uninstall)", new View.OnClickListener() {
+            @Override public void onClick(View v) { requestDeviceAdmin(); }
+        }));
+        root.addView(small("⚠️ Kung ayaw gumana ng \"Allow\" at may lumalabas na \"an app is obscuring "
+                + "a permission request\": isara muna ang lumulutang na video (YouTube picture-in-picture), "
+                + "chat head, screen filter / blue-light app o screen recorder, saka pindutin ulit ang Allow."));
+
         root.addView(title("Mga command"));
         root.addView(text("Command para i-OFF / i-lock:"));
         offInput = input(Prefs.offPhrase(this));
@@ -141,8 +148,9 @@ public class MainActivity extends Activity {
 
         root.addView(button("Subukan: i-lock ngayon", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                if (!CommandAccessibilityService.lockScreen()) {
-                    toast("I-on muna ang Accessibility (hakbang 2)");
+                if (!CommandAccessibilityService.lockScreen()
+                        && !AdminReceiver.lockNow(MainActivity.this)) {
+                    toast("I-on muna ang Accessibility (hakbang 2) o Device Admin (hakbang 4)");
                 }
             }
         }));
@@ -159,7 +167,9 @@ public class MainActivity extends Activity {
                 .append("Accessibility (para sa lock at auto-start pagka-restart)\n");
         PowerManager pm = getSystemService(PowerManager.class);
         sb.append(pm.isIgnoringBatteryOptimizations(getPackageName()) ? "✅ " : "⚠️ ")
-                .append("Hindi naka-battery optimize");
+                .append("Hindi naka-battery optimize\n");
+        sb.append(AdminReceiver.isActive(this) ? "✅ " : "⚠️ ")
+                .append("Device Admin (proteksyon sa uninstall)");
         checklist.setText(sb.toString());
         status.setText(VoiceService.lastStatus);
     }
@@ -218,6 +228,19 @@ public class MainActivity extends Activity {
         super.onRequestPermissionsResult(requestCode, permissions, results);
         if (hasMic() && Prefs.enabled(this)) VoiceService.start(this, false);
         refresh();
+    }
+
+    private void requestDeviceAdmin() {
+        if (AdminReceiver.isActive(this)) {
+            toast("Naka-activate na");
+            return;
+        }
+        Intent i = new Intent(android.app.admin.DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
+                .putExtra(android.app.admin.DevicePolicyManager.EXTRA_DEVICE_ADMIN,
+                        AdminReceiver.component(this))
+                .putExtra(android.app.admin.DevicePolicyManager.EXTRA_ADD_EXPLANATION,
+                        "Para ma-lock ng Basher ang screen at hindi ito basta ma-uninstall.");
+        startActivity(i);
     }
 
     private void requestBatteryExemption() {

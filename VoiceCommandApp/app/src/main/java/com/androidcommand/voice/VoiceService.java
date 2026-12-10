@@ -125,8 +125,8 @@ public class VoiceService extends Service implements VoiceEngine.Callback {
     // ---- Actions ----
 
     private void lockScreen() {
-        if (!CommandAccessibilityService.lockScreen()) {
-            onStatus("I-on ang Accessibility ng app para gumana ang OFF");
+        if (!CommandAccessibilityService.lockScreen() && !AdminReceiver.lockNow(this)) {
+            onStatus("I-on ang Accessibility o Device Admin ng Basher para gumana ang OFF");
         }
     }
 

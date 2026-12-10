@@ -18,8 +18,18 @@ i-download ang **Basher-apk** (zip), i-extract, at i-install ang `Basher.apk`.
 2. Pindutin ang hakbang 2 → **Accessibility** → *Basher* → **ON**.
    Ito ang dahilan kung bakit kusang babalik ang app kahit i-restart ang cellphone.
 3. Pindutin ang hakbang 3 → **Allow** (huwag i-battery optimize).
-4. Sa Xiaomi / Oppo / Vivo / Realme / Huawei: i-on din ang **Autostart** ng app
+   **Kung ayaw gumana ng "Allow"** (may lumalabas na *"an app is obscuring a permission
+   request"*): isara muna ang lumulutang na video (YouTube picture-in-picture), chat head,
+   screen filter / blue-light app o screen recorder, saka pindutin ulit ang Allow.
+4. Pindutin ang hakbang 4 → **Device Admin** → Activate. Hindi na basta ma-uninstall ang app
+   hangga't hindi ito ino-off sa Settings → Security → Device admin apps.
+5. Sa Xiaomi / Oppo / Vivo / Realme / Huawei: i-on din ang **Autostart** ng app
    at i-"lock" ang app sa Recents, kung hindi ay pinapatay ng phone ang app.
+
+## Gawing "system app"
+Kailangan ng **root** (hal. Magisk) para mailipat ang app sa `/system/priv-app`.
+Kung walang root, ang Accessibility + Device Admin + Autostart ang pinakamalapit:
+kusang bumabalik pagka-restart at hindi basta matatanggal.
 
 ## Mga limitasyon (galing sa Android, hindi maiiwasan ng kahit anong app)
 * Hindi kayang i-**power off** nang buo ang phone gamit ang app (kailangan ng root);
