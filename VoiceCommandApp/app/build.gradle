@@ -10,8 +10,12 @@ android {
         applicationId "com.androidcommand.voice"
         minSdk 28
         targetSdk 34
-        versionCode 1
-        versionName "1.0"
+        versionCode 2
+        versionName "2.0"
+        ndk {
+            // Real phones only; keeps the APK smaller.
+            abiFilters 'arm64-v8a', 'armeabi-v7a'
+        }
     }
 
     compileOptions {
@@ -21,6 +25,17 @@ android {
 }
 
 dependencies {
-    // Pocketsphinx (offline speech recognition), prebuilt from this repository's library.
-    implementation files('libs/pocketsphinx-android-5prealpha-release.aar')
+    // Vosk: offline neural-network speech recognition.
+    implementation 'com.alphacephei:vosk-android:0.3.75@aar'
+    implementation 'net.java.dev.jna:jna:5.18.1@aar'
 }
+
+// The AI model (~40 MB) is downloaded by CI into app/src/main/assets/model-en-us.
+tasks.register('checkModel') {
+    doLast {
+        if (!file('src/main/assets/model-en-us/uuid').exists()) {
+            throw new GradleException('Missing AI model: run ./get-model.sh first')
+        }
+    }
+}
+preBuild.dependsOn checkModel

@@ -1,6 +1,9 @@
 # Basher (lock / unlock gamit ang boses)
 
-Offline na app (walang internet na kailangan) na tuloy-tuloy na nakikinig:
+Offline na app (walang internet na kailangan) na tuloy-tuloy na nakikinig, gamit ang
+**AI speech recognition** (Vosk neural network). Sinusunod lang ang command kapag:
+buong salita ang narinig, wala nang ibang salita, at sigurado ang AI (default 85%).
+Hindi ito nagre-react sa ingay, musika o TV.
 
 | Sasabihin (default) | Gagawin |
 |---|---|
@@ -8,6 +11,10 @@ Offline na app (walang internet na kailangan) na tuloy-tuloy na nakikinig:
 | **"phone on"**  | Buksan ang screen at ang lock screen |
 
 Pwedeng palitan ang mga salita sa loob ng app (English na salita lang).
+
+## Pag-build
+Kusang dina-download ng GitHub Actions ang AI model. Kung sa sariling PC ka magbu-build,
+patakbuhin muna ang `./get-model.sh`.
 
 ## Pagkuha ng APK
 GitHub → tab na **Actions** → "Build Basher APK" → pinakabagong run →

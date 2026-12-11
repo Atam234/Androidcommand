@@ -19,6 +19,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Download AI speech model
+        run: ./get-model.sh
       - name: Build APK
         run: |
           ./gradlew --no-daemon assembleDebug

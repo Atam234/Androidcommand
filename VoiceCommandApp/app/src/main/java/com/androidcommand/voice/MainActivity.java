@@ -114,9 +114,10 @@ public class MainActivity extends Activity {
         root.addView(text("Command para i-ON / buksan:"));
         onInput = input(Prefs.onPhrase(this));
         root.addView(onInput);
-        root.addView(small("English na salita lang ang kilala ng offline voice model. "
-                + "Mas maaasahan ang dalawang salita (hal. \"phone off\") kaysa isang maikling salita "
-                + "tulad ng \"off\", na madaling ma-trigger nang mali."));
+        root.addView(small("May AI (offline, walang internet) na sumusuri sa boses. Sinusunod lang ang "
+                + "command kapag buo at malinaw mong sinabi ang buong salita at sigurado ang AI. "
+                + "Hindi ito nagre-react sa ingay, musika o TV. English na salita lang. "
+                + "Mas maaasahan ang dalawang salita (hal. \"phone off\") kaysa \"off\" lang."));
 
         sensitivityLabel = text("");
         root.addView(sensitivityLabel);
@@ -202,8 +203,10 @@ public class MainActivity extends Activity {
     }
 
     private void updateSensitivityLabel() {
-        sensitivityLabel.setText("Sensitivity: " + (sensitivity.getProgress() + 1)
-                + " / 10  (taasan kung hindi ka marinig, ibaba kung kusa itong nagla-lock)");
+        int level = sensitivity.getProgress() + 1;
+        sensitivityLabel.setText("Sensitivity: " + level + " / 10  (kailangang "
+                + Math.round(VoiceEngine.confidenceFor(level) * 100) + "% sigurado ang AI). "
+                + "Taasan kung hindi ka marinig, ibaba kung may mali pang trigger.");
     }
 
     // ---- Permissions ----
