@@ -7,6 +7,8 @@ import android.content.SharedPreferences;
 final class Prefs {
     static final String DEFAULT_OFF = "phone off";
     static final String DEFAULT_ON = "phone on";
+    static final String DEFAULT_RECORD = "record";
+    static final String DEFAULT_VIDEO = "video";
     static final int DEFAULT_SENSITIVITY = 5;
 
     private static final String FILE = "voice_command";
@@ -19,6 +21,8 @@ final class Prefs {
 
     static String offPhrase(Context c) { return sp(c).getString("off", DEFAULT_OFF); }
     static String onPhrase(Context c) { return sp(c).getString("on", DEFAULT_ON); }
+    static String recordPhrase(Context c) { return sp(c).getString("record", DEFAULT_RECORD); }
+    static String videoPhrase(Context c) { return sp(c).getString("video", DEFAULT_VIDEO); }
     /** 1 = harder to trigger (fewer mistakes), 10 = easier to trigger. */
     static int sensitivity(Context c) { return sp(c).getInt("sensitivity", DEFAULT_SENSITIVITY); }
     static boolean enabled(Context c) { return sp(c).getBoolean("enabled", true); }
@@ -28,10 +32,12 @@ final class Prefs {
     static void setSound(Context c, boolean on) { sp(c).edit().putBoolean("sound", on).apply(); }
     static void setVibrate(Context c, boolean on) { sp(c).edit().putBoolean("vibrate", on).apply(); }
 
-    static void save(Context c, String off, String on, int sensitivity) {
+    static void save(Context c, String off, String on, String record, String video, int sensitivity) {
         sp(c).edit()
                 .putString("off", normalize(off))
                 .putString("on", normalize(on))
+                .putString("record", normalize(record))
+                .putString("video", normalize(video))
                 .putInt("sensitivity", sensitivity)
                 .apply();
     }

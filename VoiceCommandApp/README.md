@@ -9,6 +9,8 @@ Hindi ito nagre-react sa ingay, musika o TV.
 |---|---|
 | **"phone off"** | I-lock at patayin ang screen |
 | **"phone on"**  | Buksan ang screen at ang lock screen |
+| **"record"**    | Mag-record ng audio (WAV). Ulitin para itigil. |
+| **"video"**     | Mag-video sa **back camera**, kahit naka-lock/patay ang screen. Ulitin para itigil. |
 
 **Tunog at vibration kapag sumunod:** OFF = dalawang pababang beep + isang mahabang vibrate;
 ON = dalawang pataas na beep + dalawang maikling vibrate; mababang beep = narinig pero
@@ -42,7 +44,23 @@ Kailangan ng **root** (hal. Magisk) para mailipat ang app sa `/system/priv-app`.
 Kung walang root, ang Accessibility + Device Admin + Autostart ang pinakamalapit:
 kusang bumabalik pagka-restart at hindi basta matatanggal.
 
+## Tungkol sa record at video
+* **Record (audio):** sabihin ang command para magsimula, ulitin para itigil. Patuloy pa ring
+  nakikinig ang app habang nagre-record, kaya marinig nito ang pang-stop. WAV file ang output.
+* **Video:** back camera, walang preview, gumagana kahit naka-lock. **Walang tunog ang video** —
+  nakalaan ang mikropono sa pakikinig para marinig ang pang-stop na command.
+* **Saan napupunta ang files:** sa storage ng app (`Android/data/com.androidcommand.voice/files/`),
+  `Music/Basher/REC_*.wav` at `Movies/VID_*.mp4`. Mababasa ito sa File Manager; nabubura kapag
+  na-uninstall ang app. Buksan ang app para makita ang status (anong na-record).
+* Kailangang payagan ang **Camera** para sa video. Walang camera = record/off/on lang ang gagana.
+* Single-letter na "R" / "V" ay hindi maaasahan ng AI, kaya "record" at "video" ang default.
+
 ## Mga limitasyon (galing sa Android, hindi maiiwasan ng kahit anong app)
+* **Hindi kayang mag-record kapag TOTOONG patay (power off) ang cellphone** — patay ang mic at
+  camera kapag patay ang phone. Ang ibig sabihin ng "kahit naka-off" dito ay naka-lock / patay
+  ang screen, hindi power-off.
+* Sa ilang Xiaomi/Oppo/Vivo/Huawei, may dagdag na "camera/mic habang naka-lock" o autostart na
+  permiso na kailangang i-on, kung hindi hahadlangan ang record/video habang naka-lock.
 * Hindi kayang i-**power off** nang buo ang phone gamit ang app (kailangan ng root);
   at kapag patay na ang phone, patay din ang mic kaya hindi na ito makakarinig ng "on".
   Kaya ang "off" ay **lock + patay ang screen**.

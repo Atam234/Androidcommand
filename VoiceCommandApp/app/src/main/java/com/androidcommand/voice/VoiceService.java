@@ -1,5 +1,6 @@
 package com.androidcommand.voice;
 
+import android.Manifest;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -7,16 +8,23 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.os.Build;
+import android.os.Environment;
 import android.os.IBinder;
 import android.os.PowerManager;
 import android.util.Log;
 
+import java.io.File;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+
 /**
- * Foreground service that keeps the microphone listener running, also while
- * the screen is off. Restarted by the system if it is killed (START_STICKY),
- * and started again after a reboot by the accessibility service and BootReceiver.
+ * Foreground service that keeps the microphone listener running (also while the
+ * screen is off), and carries out the four voice commands. Restarted by the
+ * system if killed, and again after a reboot by the accessibility service.
  */
 public class VoiceService extends Service implements VoiceEngine.Callback {
 
@@ -30,8 +38,9 @@ public class VoiceService extends Service implements VoiceEngine.Callback {
     static volatile String lastStatus = "Hindi pa nagsisimula";
 
     private VoiceEngine engine;
+    private VideoRecorder video;
+    private boolean cameraTypeOn;
 
-    /** Starts the service. Returns false if Android did not allow it right now. */
     static boolean start(Context context, boolean reload) {
         Intent i = new Intent(context, VoiceService.class);
         if (reload) i.setAction(ACTION_RELOAD);
@@ -39,7 +48,6 @@ public class VoiceService extends Service implements VoiceEngine.Callback {
             context.startForegroundService(i);
             return true;
         } catch (Exception e) {
-            // Android 12+ may refuse to start a microphone service from the background.
             Log.w(TAG, "Could not start service", e);
             showTapToStart(context);
             return false;
@@ -54,6 +62,7 @@ public class VoiceService extends Service implements VoiceEngine.Callback {
     public void onCreate() {
         super.onCreate();
         createChannels(this);
+        video = new VideoRecorder();
     }
 
     @Override
@@ -63,21 +72,14 @@ public class VoiceService extends Service implements VoiceEngine.Callback {
             return START_NOT_STICKY;
         }
         try {
-            Notification n = listeningNotification("Nakikinig sa voice command");
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                startForeground(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
-            } else {
-                startForeground(NOTIFICATION_ID, n);
-            }
+            startForegroundWithTypes(listeningNotification("Nakikinig sa voice command"));
         } catch (Exception e) {
-            // Missing mic permission, or not allowed from the background right now.
             Log.w(TAG, "startForeground failed", e);
             if (engine == null) {
                 showTapToStart(this);
                 stopSelf();
                 return START_NOT_STICKY;
             }
-            // Already listening from an earlier start: keep going.
         }
         getSystemService(NotificationManager.class).cancel(ALERT_ID);
 
@@ -93,6 +95,7 @@ public class VoiceService extends Service implements VoiceEngine.Callback {
 
     @Override
     public void onDestroy() {
+        if (video != null && video.isRecording()) video.stop();
         if (engine != null) engine.stop();
         engine = null;
         lastStatus = "Naka-hinto";
@@ -107,11 +110,21 @@ public class VoiceService extends Service implements VoiceEngine.Callback {
     // ---- VoiceEngine.Callback ----
 
     @Override
-    public void onCommand(boolean turnOn) {
-        if (turnOn) {
-            wakeAndUnlock();
-        } else {
-            lockScreen();
+    public void onCommand(int command) {
+        switch (command) {
+            case VoiceEngine.CMD_ON:
+                wakeAndUnlock();
+                break;
+            case VoiceEngine.CMD_RECORD:
+                toggleAudioRecording();
+                break;
+            case VoiceEngine.CMD_VIDEO:
+                toggleVideoRecording();
+                break;
+            case VoiceEngine.CMD_OFF:
+            default:
+                lockScreen();
+                break;
         }
     }
 
@@ -125,7 +138,6 @@ public class VoiceService extends Service implements VoiceEngine.Callback {
     // ---- Actions ----
 
     private void lockScreen() {
-        // Sound first, so it is heard even as the screen goes dark.
         Feedback.off(this);
         if (!CommandAccessibilityService.lockScreen() && !AdminReceiver.lockNow(this)) {
             Feedback.error(this);
@@ -146,13 +158,95 @@ public class VoiceService extends Service implements VoiceEngine.Callback {
 
         Intent i = new Intent(this, UnlockActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
-        // The accessibility service is allowed to open screens from the background.
         if (!CommandAccessibilityService.startActivityFromService(i)) {
             try {
                 startActivity(i);
             } catch (Exception e) {
                 Log.w(TAG, "Could not open unlock screen", e);
             }
+        }
+    }
+
+    private void toggleAudioRecording() {
+        if (engine == null) return;
+        if (engine.isRecordingAudio()) {
+            engine.stopAudioRecording();
+            Feedback.recordStop(this);
+            onStatus("Tapos ang audio record");
+        } else {
+            File f = newFile(Environment.DIRECTORY_MUSIC, "REC_", ".wav");
+            if (engine.startAudioRecording(f)) {
+                Feedback.recordStart(this);
+                onStatus("Nagre-record ng audio… (ulitin ang command para itigil)");
+            } else {
+                Feedback.error(this);
+                onStatus("Hindi makapag-record ng audio");
+            }
+        }
+    }
+
+    private void toggleVideoRecording() {
+        if (video == null) return;
+        if (video.isRecording()) {
+            File f = video.stop();
+            setCameraType(false);
+            Feedback.videoStop(this);
+            onStatus(f != null ? "Tapos ang video: " + f.getName()
+                    : "Humto ang video (masyadong maikli)");
+            return;
+        }
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            Feedback.error(this);
+            onStatus("Payagan muna ang Camera ng Basher sa app");
+            return;
+        }
+        setCameraType(true);
+        video.start(this, new VideoRecorder.Result() {
+            @Override
+            public void started(File file) {
+                Feedback.videoStart(VoiceService.this);
+                onStatus("Nagvi-video sa back camera… (ulitin ang command para itigil)");
+            }
+
+            @Override
+            public void failed(String message) {
+                setCameraType(false);
+                Feedback.error(VoiceService.this);
+                onStatus("Hindi makapag-video: " + message);
+            }
+        });
+    }
+
+    private File newFile(String type, String prefix, String ext) {
+        File dir = getExternalFilesDir(type);
+        if (dir == null) dir = getFilesDir();
+        File sub = new File(dir, "Basher");
+        //noinspection ResultOfMethodCallIgnored
+        sub.mkdirs();
+        String ts = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
+        return new File(sub, prefix + ts + ext);
+    }
+
+    /** Adds/removes the camera foreground-service type so the camera can open while locked. */
+    private void setCameraType(boolean on) {
+        if (cameraTypeOn == on) return;
+        cameraTypeOn = on;
+        try {
+            startForegroundWithTypes(listeningNotification(lastStatus));
+        } catch (Exception e) {
+            Log.w(TAG, "setCameraType failed", e);
+        }
+    }
+
+    private void startForegroundWithTypes(Notification n) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            int types = ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE;
+            if (cameraTypeOn && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                types |= ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA;
+            }
+            startForeground(NOTIFICATION_ID, n, types);
+        } else {
+            startForeground(NOTIFICATION_ID, n);
         }
     }
 
@@ -181,7 +275,6 @@ public class VoiceService extends Service implements VoiceEngine.Callback {
                 CHANNEL_ALERT, "Paalala", NotificationManager.IMPORTANCE_HIGH));
     }
 
-    /** Shown when Android blocked the automatic start. One tap starts it again. */
     static void showTapToStart(Context c) {
         createChannels(c);
         PendingIntent open = PendingIntent.getActivity(c, 1,

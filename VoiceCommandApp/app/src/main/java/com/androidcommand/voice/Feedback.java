@@ -34,6 +34,26 @@ final class Feedback {
         vibrate(c, new long[] {0, 80, 100, 80});
     }
 
+    static void recordStart(Context c) {
+        play(c, new double[] {660, 990}, 130);
+        vibrate(c, new long[] {0, 120});
+    }
+
+    static void recordStop(Context c) {
+        play(c, new double[] {990, 660}, 130);
+        vibrate(c, new long[] {0, 120});
+    }
+
+    static void videoStart(Context c) {
+        play(c, new double[] {784, 1174}, 130);
+        vibrate(c, new long[] {0, 120});
+    }
+
+    static void videoStop(Context c) {
+        play(c, new double[] {1174, 784}, 130);
+        vibrate(c, new long[] {0, 120});
+    }
+
     static void error(Context c) {
         play(c, new double[] {220, 220}, 200);
         vibrate(c, new long[] {0, 150, 100, 150, 100, 150});

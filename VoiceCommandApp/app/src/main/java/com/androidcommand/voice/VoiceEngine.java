@@ -12,8 +12,6 @@ import org.vosk.LibVosk;
 import org.vosk.LogLevel;
 import org.vosk.Model;
 import org.vosk.Recognizer;
-import org.vosk.android.RecognitionListener;
-import org.vosk.android.SpeechService;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -29,25 +27,28 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Offline AI speech recognition (Vosk, a neural-network recognizer).
+ * Offline AI speech recognition (Vosk). Always listening for four commands:
+ * OFF, ON, RECORD (audio), VIDEO. One command only fires on a complete, exact,
+ * confident utterance, so noise / music / TV are ignored.
  *
- * To avoid reacting to random noise, a command only counts when ALL of these hold:
- *  - the recognizer heard a complete utterance (you stopped talking),
- *  - the whole utterance is exactly the command phrase, nothing more,
- *  - the AI is confident about every word (confidence threshold from "sensitivity"),
- *  - the phrase lasted a plausible time for human speech.
- * Anything else (noise, music, TV, other talk) is mapped to "[unk]" and ignored.
+ * The microphone is owned by {@link AudioCapture}, which also lets the app save
+ * the same audio to a WAV file while still listening.
  */
-final class VoiceEngine implements RecognitionListener {
+final class VoiceEngine implements AudioCapture.Listener {
+
+    static final int CMD_OFF = 0;
+    static final int CMD_ON = 1;
+    static final int CMD_RECORD = 2;
+    static final int CMD_VIDEO = 3;
 
     interface Callback {
-        void onCommand(boolean turnOn);
+        void onCommand(int command);
         void onStatus(String status);
     }
 
     private static final String TAG = "VoiceEngine";
     private static final String MODEL_ASSET = "model-en-us";
-    private static final float SAMPLE_RATE = 16000f;
+    private static final int SAMPLE_RATE = 16000;
     private static final long COOLDOWN_MS = 2500;
     private static final long RETRY_MS = 5000;
     private static final double MIN_WORD_SECONDS = 0.12;
@@ -57,19 +58,19 @@ final class VoiceEngine implements RecognitionListener {
             "the", "a", "and", "of", "to", "in", "it", "is", "you", "i", "we", "he", "she",
             "they", "that", "this", "yes", "no", "okay", "hello", "hey", "what", "go", "so",
             "one", "two", "up", "down", "now", "oh", "ah", "um", "hmm", "well", "come",
-            "phony", "often", "own", "of", "fun", "fan", "fine", "home", "bone", "tone",
-            "done", "gone", "upon", "honey", "money", "funny",
+            "phony", "often", "own", "fun", "fan", "fine", "home", "bone", "tone",
+            "done", "gone", "upon", "honey", "money", "funny", "word", "world", "ready",
     };
 
     private final Context context;
     private final Callback callback;
     private final Handler main = new Handler(Looper.getMainLooper());
 
-    private static Model model; // loaded once per process, it is large
-    private SpeechService speech;
+    private static Model model; // large, loaded once per process
+
+    private AudioCapture capture;
     private Recognizer recognizer;
-    private String offPhrase;
-    private String onPhrase;
+    private String[] phrases; // indexed by CMD_*
     private double minConfidence;
     private long lastCommandAt;
     private volatile boolean running;
@@ -79,12 +80,15 @@ final class VoiceEngine implements RecognitionListener {
         this.callback = callback;
     }
 
-    /** Starts listening. Safe to call again: it restarts with the current settings. */
     void start() {
         stop();
         running = true;
-        offPhrase = Prefs.offPhrase(context);
-        onPhrase = Prefs.onPhrase(context);
+        phrases = new String[] {
+                Prefs.offPhrase(context),
+                Prefs.onPhrase(context),
+                Prefs.recordPhrase(context),
+                Prefs.videoPhrase(context),
+        };
         minConfidence = confidenceFor(Prefs.sensitivity(context));
         callback.onStatus("Hinahanda ang AI voice model…");
         new Thread(new Runnable() {
@@ -101,9 +105,9 @@ final class VoiceEngine implements RecognitionListener {
                             }
                             try {
                                 recognizer = r;
-                                speech = new SpeechService(recognizer, SAMPLE_RATE);
-                                speech.startListening(VoiceEngine.this);
-                                callback.onStatus("Nakikinig (AI): \"" + offPhrase + "\" / \"" + onPhrase + "\"");
+                                capture = new AudioCapture(SAMPLE_RATE, VoiceEngine.this);
+                                capture.start();
+                                callback.onStatus(listeningText());
                             } catch (Exception e) {
                                 fail(e);
                             }
@@ -121,10 +125,9 @@ final class VoiceEngine implements RecognitionListener {
     void stop() {
         running = false;
         main.removeCallbacksAndMessages(null);
-        if (speech != null) {
-            speech.stop();
-            speech.shutdown();
-            speech = null;
+        if (capture != null) {
+            capture.stop();
+            capture = null;
         }
         if (recognizer != null) {
             recognizer.close();
@@ -132,10 +135,37 @@ final class VoiceEngine implements RecognitionListener {
         }
     }
 
+    // ---- Audio recording to a file (uses the same mic, keeps listening) ----
+
+    boolean isRecordingAudio() {
+        return capture != null && capture.isWriting();
+    }
+
+    boolean startAudioRecording(File file) {
+        return capture != null && capture.startWav(file);
+    }
+
+    void stopAudioRecording() {
+        if (capture != null) capture.stopWav();
+    }
+
+    private String listeningText() {
+        StringBuilder sb = new StringBuilder("Nakikinig (AI): ");
+        String[] labels = {"OFF", "ON", "REC", "VID"};
+        boolean first = true;
+        for (int i = 0; i < phrases.length; i++) {
+            if (phrases[i] == null || phrases[i].isEmpty()) continue;
+            if (!first) sb.append(", ");
+            sb.append(labels[i]).append("=\"").append(phrases[i]).append("\"");
+            first = false;
+        }
+        return sb.toString();
+    }
+
     private void fail(Exception e) {
         Log.e(TAG, "Voice engine error", e);
         callback.onStatus("Hindi magamit ang mic/AI, susubukan ulit… (" + e.getMessage() + ")");
-        final boolean wasRunning = running;
+        boolean wasRunning = running;
         stop();
         if (!wasRunning) return;
         running = true;
@@ -145,16 +175,17 @@ final class VoiceEngine implements RecognitionListener {
     }
 
     private Recognizer buildRecognizer(Model m) throws IOException {
-        // Restrict the AI to the two commands; everything else becomes [unk].
-        // Common words are added as "decoys": other speech and noise is matched to
-        // them (and ignored) instead of being forced into a command.
+        // Restrict the AI to the commands plus common decoy words, so other
+        // speech and noise is matched to a decoy (and ignored) instead of a command.
+        Set<String> vocab = new HashSet<>();
         JSONArray grammar = new JSONArray();
-        grammar.put(offPhrase);
-        grammar.put(onPhrase);
-        Set<String> decoys = new HashSet<>();
-        for (String w : (offPhrase + " " + onPhrase).split(" ")) decoys.add(w);
-        for (String w : DECOYS) decoys.add(w);
-        for (String w : decoys) grammar.put(w);
+        for (String p : phrases) {
+            if (p == null || p.isEmpty()) continue;
+            grammar.put(p);
+            for (String w : p.split(" ")) vocab.add(w);
+        }
+        for (String w : DECOYS) vocab.add(w);
+        for (String w : vocab) grammar.put(w);
         grammar.put("[unk]");
         Recognizer r = new Recognizer(m, SAMPLE_RATE, grammar.toString());
         r.setWords(true);
@@ -163,34 +194,32 @@ final class VoiceEngine implements RecognitionListener {
 
     /** sensitivity 1 -> 0.97 (very strict) ... 10 -> 0.70 (easy). Default 5 -> 0.85. */
     static double confidenceFor(int sensitivity) {
-        return 1.0 - 0.03 * Math.max(1, Math.min(10, sensitivity)) ;
+        return 1.0 - 0.03 * Math.max(1, Math.min(10, sensitivity));
     }
 
-    // ---- RecognitionListener ----
+    // ---- AudioCapture.Listener (capture thread) ----
 
     @Override
-    public void onResult(String json) {
-        handle(json);
-    }
-
-    @Override
-    public void onFinalResult(String json) {
-        handle(json);
-    }
-
-    @Override
-    public void onPartialResult(String json) {
-        // Ignored on purpose: partial guesses cause false triggers.
-    }
-
-    @Override
-    public void onError(Exception e) {
-        fail(e);
+    public void onBuffer(short[] buffer, int length) {
+        Recognizer r = recognizer;
+        if (r == null) return;
+        try {
+            if (r.acceptWaveForm(buffer, length)) {
+                final String json = r.getResult();
+                main.post(new Runnable() {
+                    @Override public void run() { handle(json); }
+                });
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "recognize error", e);
+        }
     }
 
     @Override
-    public void onTimeout() {
-        if (speech != null) speech.startListening(this);
+    public void onError(final Exception e) {
+        main.post(new Runnable() {
+            @Override public void run() { fail(e); }
+        });
     }
 
     private void handle(String json) {
@@ -198,9 +227,15 @@ final class VoiceEngine implements RecognitionListener {
             JSONObject o = new JSONObject(json);
             String text = Prefs.normalize(o.optString("text"));
             if (text.isEmpty()) return;
-            boolean isOff = text.equals(offPhrase);
-            boolean isOn = text.equals(onPhrase);
-            if (!isOff && !isOn) {
+
+            int command = -1;
+            for (int i = 0; i < phrases.length; i++) {
+                if (phrases[i] != null && !phrases[i].isEmpty() && text.equals(phrases[i])) {
+                    command = i;
+                    break;
+                }
+            }
+            if (command < 0) {
                 Log.d(TAG, "Ignored: " + text);
                 return;
             }
@@ -210,30 +245,28 @@ final class VoiceEngine implements RecognitionListener {
             double minConf = 1.0;
             for (int i = 0; i < words.length(); i++) {
                 JSONObject w = words.getJSONObject(i);
-                double conf = w.optDouble("conf", 0);
                 double len = w.optDouble("end", 0) - w.optDouble("start", 0);
                 if (len < MIN_WORD_SECONDS) {
                     Log.d(TAG, "Ignored (too short): " + text);
                     return;
                 }
-                minConf = Math.min(minConf, conf);
+                minConf = Math.min(minConf, w.optDouble("conf", 0));
             }
             double total = words.getJSONObject(words.length() - 1).optDouble("end", 0)
                     - words.getJSONObject(0).optDouble("start", 0);
             if (total > MAX_PHRASE_SECONDS) return;
             if (minConf < minConfidence) {
-                Log.d(TAG, "Ignored (confidence " + minConf + "): " + text);
-                callback.onStatus("Hindi sigurado (" + Math.round(minConf * 100) + "%), hindi sinunod: \""
-                        + text + "\"");
+                callback.onStatus("Hindi sigurado (" + Math.round(minConf * 100)
+                        + "%), hindi sinunod: \"" + text + "\"");
                 return;
             }
 
             long now = System.currentTimeMillis();
             if (now - lastCommandAt < COOLDOWN_MS) return;
             lastCommandAt = now;
-            Log.i(TAG, "Command: " + text + " conf=" + minConf);
-            callback.onStatus("Narinig: \"" + text + "\" (" + Math.round(minConf * 100) + "% sigurado)");
-            callback.onCommand(isOn);
+            Log.i(TAG, "Command " + command + ": " + text + " conf=" + minConf);
+            callback.onStatus("Narinig: \"" + text + "\" (" + Math.round(minConf * 100) + "%)");
+            callback.onCommand(command);
         } catch (Exception e) {
             Log.w(TAG, "Bad result: " + json, e);
         }
@@ -249,7 +282,6 @@ final class VoiceEngine implements RecognitionListener {
         return model;
     }
 
-    /** Copies the AI model from the APK into app storage (once per model version). */
     static synchronized File syncModel(Context context) throws IOException {
         File dir = new File(context.getFilesDir(), "model");
         AssetManager am = context.getAssets();
@@ -292,7 +324,6 @@ final class VoiceEngine implements RecognitionListener {
         f.delete();
     }
 
-    /** Returns the words of the phrase that the AI model does not know. */
     static List<String> unknownWords(Context context, String phrase) throws IOException {
         Set<String> wanted = new HashSet<>();
         for (String word : Prefs.normalize(phrase).split(" ")) {
@@ -301,7 +332,7 @@ final class VoiceEngine implements RecognitionListener {
         File dir = syncModel(context);
         File words = new File(dir, "graph/words.txt");
         if (!words.exists()) words = new File(dir, "words.txt");
-        if (!words.exists()) return new ArrayList<>(); // cannot check, accept
+        if (!words.exists()) return new ArrayList<>();
         Set<String> found = new HashSet<>();
         BufferedReader br = new BufferedReader(new InputStreamReader(new FileInputStream(words), "UTF-8"));
         try {

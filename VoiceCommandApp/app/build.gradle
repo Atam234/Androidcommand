@@ -10,8 +10,8 @@ android {
         applicationId "com.androidcommand.voice"
         minSdk 28
         targetSdk 34
-        versionCode 2
-        versionName "2.0"
+        versionCode 3
+        versionName "3.0"
         ndk {
             // Real phones only; keeps the APK smaller.
             abiFilters 'arm64-v8a', 'armeabi-v7a'

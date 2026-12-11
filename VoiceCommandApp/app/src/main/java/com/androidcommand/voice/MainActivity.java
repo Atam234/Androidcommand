@@ -37,6 +37,8 @@ public class MainActivity extends Activity {
     private TextView status;
     private EditText offInput;
     private EditText onInput;
+    private EditText recordInput;
+    private EditText videoInput;
     private SeekBar sensitivity;
     private TextView sensitivityLabel;
     private Switch enabledSwitch;
@@ -114,6 +116,15 @@ public class MainActivity extends Activity {
         root.addView(text("Command para i-ON / buksan:"));
         onInput = input(Prefs.onPhrase(this));
         root.addView(onInput);
+        root.addView(text("Command para mag-RECORD ng audio (ulitin para itigil):"));
+        recordInput = input(Prefs.recordPhrase(this));
+        root.addView(recordInput);
+        root.addView(text("Command para mag-VIDEO sa back camera (ulitin para itigil):"));
+        videoInput = input(Prefs.videoPhrase(this));
+        root.addView(videoInput);
+        root.addView(small("Isang salita lang tulad ng \"R\" o \"V\" ay hindi maaasahan ng AI, "
+                + "kaya ginawang \"record\" at \"video\". Palitan kung gusto, pero gumamit ng "
+                + "English na salitang kilala. Iwan nang blangko ang record o video kung ayaw gamitin."));
         root.addView(small("May AI (offline, walang internet) na sumusuri sa boses. Sinusunod lang ang "
                 + "command kapag buo at malinaw mong sinabi ang buong salita at sigurado ang AI. "
                 + "Hindi ito nagre-react sa ingay, musika o TV. English na salita lang. "
@@ -186,6 +197,8 @@ public class MainActivity extends Activity {
         sb.append(CommandAccessibilityService.isRunning() ? "✅ " : "❌ ")
                 .append("Accessibility (para sa lock at auto-start pagka-restart)\n");
         PowerManager pm = getSystemService(PowerManager.class);
+        boolean cam = checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
+        sb.append(cam ? "✅ " : "⚠️ ").append("Camera (para sa video command)\n");
         sb.append(pm.isIgnoringBatteryOptimizations(getPackageName()) ? "✅ " : "⚠️ ")
                 .append("Hindi naka-battery optimize\n");
         sb.append(AdminReceiver.isActive(this) ? "✅ " : "⚠️ ")
@@ -197,17 +210,27 @@ public class MainActivity extends Activity {
     private void save() {
         String off = Prefs.normalize(offInput.getText().toString());
         String on = Prefs.normalize(onInput.getText().toString());
+        String record = Prefs.normalize(recordInput.getText().toString());
+        String video = Prefs.normalize(videoInput.getText().toString());
         if (off.isEmpty() || on.isEmpty()) {
-            toast("Lagyan ng salita ang dalawang command");
+            toast("Lagyan ng salita ang OFF at ON");
             return;
         }
-        if (off.equals(on)) {
-            toast("Dapat magkaiba ang command na ON at OFF");
-            return;
+        List<String> all = new ArrayList<>();
+        all.add(off); all.add(on);
+        if (!record.isEmpty()) all.add(record);
+        if (!video.isEmpty()) all.add(video);
+        for (int i = 0; i < all.size(); i++) {
+            for (int j = i + 1; j < all.size(); j++) {
+                if (all.get(i).equals(all.get(j))) {
+                    toast("Dapat magkakaiba ang mga command: \"" + all.get(i) + "\" ay paulit.");
+                    return;
+                }
+            }
         }
         try {
-            List<String> unknown = new ArrayList<>(VoiceEngine.unknownWords(this, off));
-            unknown.addAll(VoiceEngine.unknownWords(this, on));
+            List<String> unknown = new ArrayList<>();
+            for (String phrase : all) unknown.addAll(VoiceEngine.unknownWords(this, phrase));
             if (!unknown.isEmpty()) {
                 toast("Hindi kilalang salita: " + unknown + ". Gumamit ng English na salita.");
                 return;
@@ -216,7 +239,7 @@ public class MainActivity extends Activity {
             toast("Error: " + e.getMessage());
             return;
         }
-        Prefs.save(this, off, on, sensitivity.getProgress() + 1);
+        Prefs.save(this, off, on, record, video, sensitivity.getProgress() + 1);
         if (Prefs.enabled(this)) VoiceService.start(this, true);
         toast("Na-save");
     }
@@ -237,6 +260,9 @@ public class MainActivity extends Activity {
     private void requestPermissionsIfNeeded() {
         List<String> perms = new ArrayList<>();
         if (!hasMic()) perms.add(Manifest.permission.RECORD_AUDIO);
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            perms.add(Manifest.permission.CAMERA);
+        }
         if (Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED) {
