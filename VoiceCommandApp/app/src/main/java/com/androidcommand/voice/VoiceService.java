@@ -125,12 +125,16 @@ public class VoiceService extends Service implements VoiceEngine.Callback {
     // ---- Actions ----
 
     private void lockScreen() {
+        // Sound first, so it is heard even as the screen goes dark.
+        Feedback.off(this);
         if (!CommandAccessibilityService.lockScreen() && !AdminReceiver.lockNow(this)) {
+            Feedback.error(this);
             onStatus("I-on ang Accessibility o Device Admin ng Basher para gumana ang OFF");
         }
     }
 
     private void wakeAndUnlock() {
+        Feedback.on(this);
         PowerManager pm = getSystemService(PowerManager.class);
         @SuppressWarnings("deprecation")
         PowerManager.WakeLock wl = pm.newWakeLock(

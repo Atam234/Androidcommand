@@ -22,6 +22,11 @@ final class Prefs {
     /** 1 = harder to trigger (fewer mistakes), 10 = easier to trigger. */
     static int sensitivity(Context c) { return sp(c).getInt("sensitivity", DEFAULT_SENSITIVITY); }
     static boolean enabled(Context c) { return sp(c).getBoolean("enabled", true); }
+    static boolean sound(Context c) { return sp(c).getBoolean("sound", true); }
+    static boolean vibrate(Context c) { return sp(c).getBoolean("vibrate", true); }
+
+    static void setSound(Context c, boolean on) { sp(c).edit().putBoolean("sound", on).apply(); }
+    static void setVibrate(Context c, boolean on) { sp(c).edit().putBoolean("vibrate", on).apply(); }
 
     static void save(Context c, String off, String on, int sensitivity) {
         sp(c).edit()

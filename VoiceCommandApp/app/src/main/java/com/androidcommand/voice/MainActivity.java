@@ -144,13 +144,32 @@ public class MainActivity extends Activity {
             if (checked) VoiceService.start(this, false); else VoiceService.stop(this);
         });
         root.addView(enabledSwitch);
+        Switch soundSwitch = new Switch(this);
+        soundSwitch.setText("Tunog kapag sumunod (OFF: pababang beep, ON: pataas na beep)");
+        soundSwitch.setChecked(Prefs.sound(this));
+        soundSwitch.setOnCheckedChangeListener((b, checked) -> Prefs.setSound(this, checked));
+        root.addView(soundSwitch);
+        Switch vibrateSwitch = new Switch(this);
+        vibrateSwitch.setText("Vibrate kapag sumunod");
+        vibrateSwitch.setChecked(Prefs.vibrate(this));
+        vibrateSwitch.setOnCheckedChangeListener((b, checked) -> Prefs.setVibrate(this, checked));
+        root.addView(vibrateSwitch);
+        root.addView(small("Sa media volume tumutunog ang beep, kaya huwag itong i-zero."));
+        root.addView(button("Subukan ang tunog ng OFF", new View.OnClickListener() {
+            @Override public void onClick(View v) { Feedback.off(MainActivity.this); }
+        }));
+        root.addView(button("Subukan ang tunog ng ON", new View.OnClickListener() {
+            @Override public void onClick(View v) { Feedback.on(MainActivity.this); }
+        }));
         status = text("");
         root.addView(status);
 
         root.addView(button("Subukan: i-lock ngayon", new View.OnClickListener() {
             @Override public void onClick(View v) {
+                Feedback.off(MainActivity.this);
                 if (!CommandAccessibilityService.lockScreen()
                         && !AdminReceiver.lockNow(MainActivity.this)) {
+                    Feedback.error(MainActivity.this);
                     toast("I-on muna ang Accessibility (hakbang 2) o Device Admin (hakbang 4)");
                 }
             }

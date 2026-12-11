@@ -10,6 +10,10 @@ Hindi ito nagre-react sa ingay, musika o TV.
 | **"phone off"** | I-lock at patayin ang screen |
 | **"phone on"**  | Buksan ang screen at ang lock screen |
 
+**Tunog at vibration kapag sumunod:** OFF = dalawang pababang beep + isang mahabang vibrate;
+ON = dalawang pataas na beep + dalawang maikling vibrate; mababang beep = narinig pero
+hindi nagawa (hal. naka-off ang Accessibility). Media volume ang gamit ng beep.
+
 Pwedeng palitan ang mga salita sa loob ng app (English na salita lang).
 
 ## Pag-build
